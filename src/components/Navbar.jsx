@@ -3,11 +3,11 @@ import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { NavLink, useNavigate } from "react-router-dom";
 import { removeUser } from "../features/users/userSlice";
-
-const API_URL = "http://localhost:3000";
+import { API_BASE_URL } from "../config/api";
 
 const navItems = [
-  { name: "Discover", path: "/" },
+  { name: "Discover", path: "/feed" },
+  { name: "Connections", path: "/connections" },
   { name: "Profile", path: "/profile" },
 ];
 
@@ -24,6 +24,7 @@ const Navbar = () => {
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const profileRef = useRef(null);
 
   // Close dropdown on outside click or Escape
@@ -54,7 +55,7 @@ const Navbar = () => {
 
   const handleLogout = async () => {
     try {
-      await axios.post(`${API_URL}/logout`, {}, { withCredentials: true });
+      await axios.post(`${API_BASE_URL}/logout`, {}, { withCredentials: true });
     } catch (error) {
       console.error("Logout request failed:", error);
     } finally {
@@ -94,7 +95,7 @@ const Navbar = () => {
         {user && (
           <div className="hidden md:flex items-center gap-2">
             {navItems.map((item) => (
-              <NavLink key={item.path} to={item.path} end={item.path === "/"} className={desktopLinkClass}>
+              <NavLink key={item.path} to={item.path} end={item.path === "/feed"} className={desktopLinkClass}>
                 {item.name}
               </NavLink>
             ))}
@@ -105,65 +106,165 @@ const Navbar = () => {
         <div className="flex items-center gap-3">
           {user ? (
             <div className="relative" ref={profileRef}>
-              {/* Welcome + avatar (opens dropdown) */}
+              {/* Account menu trigger */}
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={profileOpen}
-                className="flex items-center gap-3 py-1 pl-4 pr-1.5 rounded-full border border-gray-200 hover:border-[#FD267A]/40 hover:shadow-sm transition-all"
+                aria-label="Open account menu"
+                className={`group flex cursor-pointer items-center gap-3 rounded-full border py-1 pl-4 pr-2 transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-[#FD267A]/20 ${
+                  profileOpen
+                    ? "border-[#FD267A]/40 bg-[#FD267A]/5 shadow-md"
+                    : "border-gray-200 hover:border-[#FD267A]/40 hover:bg-[#FD267A]/5 hover:shadow-md"
+                }`}
               >
-                <span className="hidden sm:block text-sm text-gray-500">
+                <span className="hidden max-w-[160px] truncate text-sm text-gray-500 sm:block">
                   Welcome,{" "}
                   <span className="font-bold text-gray-900">
                     {user.firstName || "there"}
                   </span>
                 </span>
 
-                <span className="p-[2px] rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036]">
-                  <span className="flex w-9 h-9 rounded-full overflow-hidden bg-white items-center justify-center text-[#FD267A] font-bold border-2 border-white">
-                    {user.profilePicture ? (
-                      <img src={user.profilePicture} alt="Profile" className="w-full h-full object-cover" />
+                <span className="rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] p-[2px]">
+                  <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white font-bold text-[#FD267A]">
+                    {user.profilePicture && !avatarFailed ? (
+                      <img
+                        src={user.profilePicture}
+                        alt=""
+                        onError={() => setAvatarFailed(true)}
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       user.firstName?.[0]?.toUpperCase() || "U"
                     )}
                   </span>
                 </span>
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`hidden h-4 w-4 text-gray-400 transition-transform duration-200 sm:block ${
+                    profileOpen
+                      ? "rotate-180 text-[#FD267A]"
+                      : "group-hover:text-[#FD267A]"
+                  }`}
+                  aria-hidden="true"
+                >
+                  <path d="m5 8 5 5 5-5" />
+                </svg>
               </button>
 
               {/* Dropdown */}
               {profileOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-3 w-60 bg-white rounded-2xl shadow-xl border border-gray-100 p-2 origin-top-right"
+                  aria-label="Account menu"
+                  className="absolute right-0 z-50 mt-3 w-64 origin-top-right animate-[menuIn_150ms_ease-out] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl shadow-pink-900/10"
                 >
-                  <div className="px-4 py-3 border-b border-gray-100 mb-1">
-                    <p className="text-sm font-bold text-gray-900 truncate">
-                      {user.firstName} {user.lastName}
-                    </p>
-                    {user.emailId && (
-                      <p className="text-xs text-gray-400 truncate">{user.emailId}</p>
-                    )}
+                  <div className="flex items-center gap-3 border-b border-gray-100 bg-gradient-to-br from-[#FD267A]/10 to-[#FF6036]/10 px-4 py-4">
+                    <span className="rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] p-[2px]">
+                      <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white font-bold text-[#FD267A]">
+                        {user.profilePicture && !avatarFailed ? (
+                          <img
+                            src={user.profilePicture}
+                            alt=""
+                            onError={() => setAvatarFailed(true)}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          user.firstName?.[0]?.toUpperCase() || "U"
+                        )}
+                      </span>
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-gray-900">
+                        {user.firstName} {user.lastName}
+                      </p>
+                      {user.emailId && (
+                        <p className="truncate text-xs text-gray-500">
+                          {user.emailId}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      navigate("/profile");
-                      closeAll();
-                    }}
-                    className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-[#FD267A]/10 hover:text-[#FD267A] transition-colors"
-                  >
-                    My Profile
-                  </button>
+                  <div className="p-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        navigate("/profile");
+                        closeAll();
+                      }}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition-colors hover:bg-[#FD267A]/10 hover:text-[#FD267A] focus:bg-[#FD267A]/10 focus:text-[#FD267A] focus:outline-none"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21a8 8 0 0 1 16 0" />
+                      </svg>
+                      My Profile
+                    </button>
 
-                  <button
-                    role="menuitem"
-                    onClick={handleLogout}
-                    className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-[#FD267A]/10 hover:text-[#FD267A] transition-colors"
-                  >
-                    Log Out
-                  </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        navigate("/profile/edit");
+                        closeAll();
+                      }}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition-colors hover:bg-[#FD267A]/10 hover:text-[#FD267A] focus:bg-[#FD267A]/10 focus:text-[#FD267A] focus:outline-none"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                      Edit Profile
+                    </button>
+                  </div>
+
+                  <div className="border-t border-gray-100 p-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-gray-700 transition-colors hover:bg-red-50 hover:text-red-600 focus:bg-red-50 focus:text-red-600 focus:outline-none"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      >
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+                      </svg>
+                      Log Out
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -178,7 +279,7 @@ const Navbar = () => {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="md:hidden p-2 rounded-lg text-gray-700 hover:bg-gray-50"
+              className="rounded-lg p-2 text-gray-700 transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#FD267A]/20 md:hidden"
               aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={mobileOpen}
             >
@@ -197,7 +298,7 @@ const Navbar = () => {
             <NavLink
               key={item.path}
               to={item.path}
-              end={item.path === "/"}
+              end={item.path === "/feed"}
               onClick={closeAll}
               className={mobileLinkClass}
             >

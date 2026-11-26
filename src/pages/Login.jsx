@@ -3,8 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { addUser } from "../features/users/userSlice";
-
-const API_URL = "http://localhost:3000";
+import { API_BASE_URL } from "../config/api";
 
 const FlameIcon = ({ className = "" }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -17,10 +16,12 @@ const inputClass =
   "focus:border-[#FD267A] focus:outline-none focus:ring-4 focus:ring-[#FD267A]/15 transition-all";
 
 const Login = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("virat@eg.com");
+  const [password, setPassword] = useState("Virat@1234");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+ 
+  
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -43,7 +44,7 @@ const Login = () => {
 
     try {
       const response = await axios.post(
-        `${API_URL}/login`,
+        `${API_BASE_URL}/login`,
         { emailId: email.trim(), password },
         { withCredentials: true }
       );
