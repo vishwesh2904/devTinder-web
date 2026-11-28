@@ -16,6 +16,7 @@ import Signup from "./pages/Signup";
 import Feed from "./pages/Feed";
 import EditProfile from "./pages/EditProfile";
 import Connections from "./pages/connections";
+import Requests from "./pages/Requests";
 
 function App() {
   const dispatch = useDispatch();
@@ -97,7 +98,7 @@ function App() {
                 <Route path="/profile" element={<Profile />} />
                  <Route path="/profile/edit" element={<EditProfile />} />
                 <Route path="/connections" element={<Connections />} />
-                 <Route path="/requests" element={<requests />} />
+                <Route path="/requests" element={<Requests />} />
 
               </Route>
 

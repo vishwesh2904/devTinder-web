@@ -3,10 +3,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const SWIPE_THRESHOLD = 110; // px the card must travel to count as a swipe
 const EXIT_MS = 250;
 
-const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
+const UserCard = ({
+  profile,
+  remainingCount,
+  onIgnore,
+  onInterested,
+  disabled = false,
+}) => {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [exitDir, setExitDir] = useState(null); // "left" | "right" | null
+  const [profileImageFailed, setProfileImageFailed] = useState(false);
+  const [bannerImageFailed, setBannerImageFailed] = useState(false);
   const startX = useRef(0);
   const timer = useRef(null);
 
@@ -16,7 +24,7 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
   // Fly the card off-screen, then report the decision
   const swipe = useCallback(
     (dir) => {
-      if (exitDir) return;
+      if (exitDir || disabled) return;
       setExitDir(dir);
       setDragging(false);
       setDx(dir === "right" ? window.innerWidth : -window.innerWidth);
@@ -27,7 +35,7 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
         setDx(0);
       }, EXIT_MS);
     },
-    [exitDir, onIgnore, onInterested]
+    [disabled, exitDir, onIgnore, onInterested]
   );
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -45,7 +53,7 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
 
   // Pointer (mouse + touch) handlers
   const handlePointerDown = (e) => {
-    if (exitDir || e.target.closest("button")) return;
+    if (exitDir || disabled || e.target.closest("button")) return;
     startX.current = e.clientX;
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -82,7 +90,11 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
         touchAction: "pan-y", // vertical scroll still works, horizontal drag is ours
       }}
       className={`relative mx-auto w-full max-w-md select-none overflow-hidden rounded-[2rem] border border-gray-100 bg-white shadow-2xl shadow-pink-900/10 ${
-        dragging ? "cursor-grabbing" : "cursor-grab"
+        disabled
+          ? "cursor-not-allowed"
+          : dragging
+            ? "cursor-grabbing"
+            : "cursor-grab"
       }`}
     >
       {/* Swipe stamps */}
@@ -100,10 +112,28 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
       </span>
 
       <div className="relative flex h-56 items-center justify-center overflow-hidden bg-gradient-to-br from-[#FD267A] via-[#f65d89] to-[#FF8A56]">
+        {profile.bannerImage && !bannerImageFailed && (
+          <img
+            src={profile.bannerImage}
+            alt=""
+            onError={() => setBannerImageFailed(true)}
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+        )}
+        <div className="absolute inset-0 bg-black/10" />
         <div className="absolute -left-12 -top-20 h-56 w-56 rounded-full border border-white/20" />
         <div className="absolute -bottom-28 -right-10 h-64 w-64 rounded-full border border-white/20" />
-        <div className="relative flex h-32 w-32 items-center justify-center rounded-full border-4 border-white/80 bg-white/20 text-5xl font-extrabold text-white shadow-xl backdrop-blur-sm">
-          {initials}
+        <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-4 border-white/80 bg-white/20 text-5xl font-extrabold text-white shadow-xl backdrop-blur-sm">
+          {profile.profilePicture && !profileImageFailed ? (
+            <img
+              src={profile.profilePicture}
+              alt={`${profile.firstName || "Developer"}'s profile`}
+              onError={() => setProfileImageFailed(true)}
+              className="block h-full w-full object-cover object-center"
+            />
+          ) : (
+            initials
+          )}
         </div>
         <span className="absolute bottom-5 left-6 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide text-white backdrop-blur">
           DEVELOPER
@@ -155,8 +185,9 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
           <button
             type="button"
             onClick={() => swipe("left")}
+            disabled={disabled}
             aria-label="Ignore profile"
-            className="flex h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-5 text-sm font-bold text-gray-600 shadow-md transition hover:-translate-y-0.5 hover:border-gray-300 hover:text-gray-700 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-gray-100"
+            className="flex h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-5 text-sm font-bold text-gray-600 shadow-md transition hover:-translate-y-0.5 hover:border-gray-300 hover:text-gray-700 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-6 w-6" aria-hidden="true">
               <path d="m18 6-12 12M6 6l12 12" />
@@ -166,8 +197,9 @@ const UserCard = ({ profile, remainingCount, onIgnore, onInterested }) => {
           <button
             type="button"
             onClick={() => swipe("right")}
+            disabled={disabled}
             aria-label="Interested in profile"
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] px-5 text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-4 focus:ring-pink-200"
+            className="flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] px-5 text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-4 focus:ring-pink-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7" aria-hidden="true">
               <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.51L12 21.35Z" />

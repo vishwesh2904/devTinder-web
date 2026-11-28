@@ -32,6 +32,31 @@ export const fetchFeed = createAsyncThunk(
   }
 );
 
+export const sendConnectionRequest = createAsyncThunk(
+  "feed/sendConnectionRequest",
+  async ({ status, userId }, { rejectWithValue }) => {
+    try {
+      await axios.post(
+        `${API_BASE_URL}/request/send/${status}/${userId}`,
+        {},
+        { withCredentials: true }
+      );
+
+      return userId;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to send your response. Please try again."
+      );
+    }
+  },
+  {
+    condition: (_, { getState }) =>
+      getState().feed.requestStatus !== "loading",
+  }
+);
+
 const feedSlice = createSlice({
   name: "feed",
   initialState: {
@@ -39,14 +64,10 @@ const feedSlice = createSlice({
     totalProfiles: 0,
     status: "idle",
     error: null,
+    requestStatus: "idle",
+    requestError: null,
   },
-  reducers: {
-    dismissProfile: (state, action) => {
-      state.profiles = state.profiles.filter(
-        (profile) => profile._id !== action.payload
-      );
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchFeed.pending, (state) => {
@@ -62,10 +83,23 @@ const feedSlice = createSlice({
         state.status = "failed";
         state.error =
           action.payload || "Unable to load profiles. Please try again.";
+      })
+      .addCase(sendConnectionRequest.pending, (state) => {
+        state.requestStatus = "loading";
+        state.requestError = null;
+      })
+      .addCase(sendConnectionRequest.fulfilled, (state, action) => {
+        state.profiles = state.profiles.filter(
+          (profile) => profile._id !== action.payload
+        );
+        state.requestStatus = "succeeded";
+      })
+      .addCase(sendConnectionRequest.rejected, (state, action) => {
+        state.requestStatus = "failed";
+        state.requestError =
+          action.payload || "Unable to send your response. Please try again.";
       });
   },
 });
-
-export const { dismissProfile } = feedSlice.actions;
 
 export default feedSlice.reducer;

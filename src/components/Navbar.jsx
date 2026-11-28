@@ -3,10 +3,12 @@ import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { NavLink, useNavigate } from "react-router-dom";
 import { removeUser } from "../features/users/userSlice";
+import { fetchReceivedRequests } from "../features/requests/requestsSlice";
 import { API_BASE_URL } from "../config/api";
 
 const navItems = [
   { name: "Discover", path: "/feed" },
+  { name: "Requests", path: "/requests" },
   { name: "Connections", path: "/connections" },
   { name: "Profile", path: "/profile" },
 ];
@@ -17,8 +19,34 @@ const FlameIcon = ({ className = "" }) => (
   </svg>
 );
 
+const RequestCountHeart = ({ count }) => (
+  <span
+    aria-label={`${count} received requests`}
+    className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="absolute inset-0 h-full w-full text-[#FD267A]"
+      aria-hidden="true"
+    >
+      <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.51L12 21.35Z" />
+    </svg>
+    <span
+      className={`relative z-10 font-extrabold leading-none text-white ${
+        count > 99 ? "text-[7px]" : "text-[10px]"
+      }`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  </span>
+);
+
 const Navbar = () => {
   const user = useSelector((store) => store.user);
+  const { requests, status: requestsStatus } = useSelector(
+    (store) => store.requests
+  );
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -47,6 +75,12 @@ const Navbar = () => {
       document.removeEventListener("keydown", handleKey);
     };
   }, []);
+
+  useEffect(() => {
+    if (user && requestsStatus === "idle") {
+      dispatch(fetchReceivedRequests());
+    }
+  }, [dispatch, requestsStatus, user]);
 
   const closeAll = () => {
     setProfileOpen(false);
@@ -96,7 +130,12 @@ const Navbar = () => {
           <div className="hidden md:flex items-center gap-2">
             {navItems.map((item) => (
               <NavLink key={item.path} to={item.path} end={item.path === "/feed"} className={desktopLinkClass}>
-                {item.name}
+                <span className="flex items-center gap-2">
+                  {item.name}
+                  {item.path === "/requests" && requests.length > 0 && (
+                    <RequestCountHeart count={requests.length} />
+                  )}
+                </span>
               </NavLink>
             ))}
           </div>
@@ -300,9 +339,14 @@ const Navbar = () => {
               to={item.path}
               end={item.path === "/feed"}
               onClick={closeAll}
-              className={mobileLinkClass}
+              className={({ isActive }) =>
+                `${mobileLinkClass({ isActive })} flex items-center justify-between`
+              }
             >
-              {item.name}
+              <span>{item.name}</span>
+              {item.path === "/requests" && requests.length > 0 && (
+                <RequestCountHeart count={requests.length} />
+              )}
             </NavLink>
           ))}
         </div>

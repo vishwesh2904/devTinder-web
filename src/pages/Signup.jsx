@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import axios from "axios";
+import { useDispatch } from "react-redux";
+import { addUser } from "../features/users/userSlice";
+import { API_BASE_URL } from "../config/api";
 
 const Signup = () => {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -32,9 +40,39 @@ const Signup = () => {
     });
   };
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
-    console.log(formData);
+    if (loading) return;
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/signup`,
+        {
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          emailId: formData.email.trim(),
+          password: formData.password,
+        },
+        { withCredentials: true }
+      );
+      const user = response.data?.data ?? response.data?.user ?? response.data;
+      if (!user || typeof user !== "object" || Array.isArray(user)) {
+        throw new Error("Signup response did not contain user data");
+      }
+      dispatch(addUser(user));
+      navigate("/profile/edit", { replace: true });
+    } catch (err) {
+      const data = err.response?.data;
+      setError(
+        (typeof data === "string" ? data : data?.message || data?.error) ||
+          "Signup failed. Please check your details and try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -55,6 +93,11 @@ const Signup = () => {
           </div>
 
           <form onSubmit={handleSignup} className="space-y-4">
+            {error && (
+              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {error}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <input
                 name="firstName"
@@ -97,8 +140,8 @@ const Signup = () => {
               required
             />
 
-            <button type="submit" className="btn btn-primary w-full">
-              Create Account
+            <button type="submit" disabled={loading} className="btn btn-primary w-full">
+              {loading ? "Creating account..." : "Create Account"}
             </button>
           </form>
 

@@ -1,13 +1,21 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import UserCard from "../components/UserCard";
-import { dismissProfile, fetchFeed } from "../features/feed/feedSlice";
+import {
+  fetchFeed,
+  sendConnectionRequest,
+} from "../features/feed/feedSlice";
 
 const Feed = () => {
   const dispatch = useDispatch();
-  const { profiles, totalProfiles, status, error } = useSelector(
-    (store) => store.feed
-  );
+  const {
+    profiles,
+    totalProfiles,
+    status,
+    error,
+    requestStatus,
+    requestError,
+  } = useSelector((store) => store.feed);
   const currentProfile = profiles[0];
 
   useEffect(() => {
@@ -16,9 +24,14 @@ const Feed = () => {
     }
   }, [dispatch, status]);
 
-  const dismissCurrentProfile = () => {
+  const respondToCurrentProfile = (requestStatus) => {
     if (currentProfile) {
-      dispatch(dismissProfile(currentProfile._id));
+      dispatch(
+        sendConnectionRequest({
+          status: requestStatus,
+          userId: currentProfile._id,
+        })
+      );
     }
   };
 
@@ -94,13 +107,24 @@ const Feed = () => {
         )}
 
         {status === "succeeded" && currentProfile && (
-          <UserCard
-            key={currentProfile._id}
-            profile={currentProfile}
-            remainingCount={profiles.length}
-            onIgnore={dismissCurrentProfile}
-            onInterested={dismissCurrentProfile}
-          />
+          <>
+            {requestError && (
+              <p
+                role="alert"
+                className="mx-auto mb-5 max-w-md rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-700"
+              >
+                {requestError}
+              </p>
+            )}
+            <UserCard
+              key={currentProfile._id}
+              profile={currentProfile}
+              remainingCount={profiles.length}
+              disabled={requestStatus === "loading"}
+              onIgnore={() => respondToCurrentProfile("ignored")}
+              onInterested={() => respondToCurrentProfile("interested")}
+            />
+          </>
         )}
       </div>
     </main>

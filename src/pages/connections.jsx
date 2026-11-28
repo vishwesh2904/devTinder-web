@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { fetchConnections } from "../features/connections/connectionsSlice";
 
 const Connections = () => {
+  const [failedImages, setFailedImages] = useState({});
   const dispatch = useDispatch();
   const { connections, status, error } = useSelector(
     (store) => store.connections
@@ -97,61 +98,88 @@ const Connections = () => {
               const fullName =
                 `${connection.firstName || ""} ${connection.lastName || ""}`.trim() ||
                 "Developer";
+              const imageKey = String(
+                connection._id || connection.emailId || fullName
+              );
               const initials =
                 `${connection.firstName?.[0] || ""}${connection.lastName?.[0] || ""}`.toUpperCase() ||
                 "D";
 
               return (
                 <li
-                  key={connection._id || connection.emailId || fullName}
-                  className="rounded-3xl border border-gray-100 bg-white p-6 shadow-lg shadow-pink-900/5 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-pink-900/10"
+                  key={imageKey}
+                  className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-lg shadow-pink-900/5 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-pink-900/10"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] p-[2px]">
-                      <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white text-lg font-extrabold text-[#FD267A]">
-                        {connection.profilePicture ? (
+                  <div className="relative h-36 bg-gradient-to-br from-[#FD267A] via-[#f65d89] to-[#FF8A56]">
+                    {connection.bannerImage &&
+                      !failedImages[`${imageKey}:banner`] && (
                           <img
-                            src={connection.profilePicture}
-                            alt={`${fullName}'s profile`}
-                            className="h-full w-full object-cover"
+                            src={connection.bannerImage}
+                            alt=""
+                            onError={() =>
+                              setFailedImages((previous) => ({
+                                ...previous,
+                                [`${imageKey}:banner`]: true,
+                              }))
+                            }
+                            className="absolute inset-0 h-full w-full object-cover object-center"
                           />
-                        ) : (
-                          initials
                         )}
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="truncate text-lg font-bold text-gray-900">
-                        {fullName}
-                        {connection.age != null && (
-                          <span className="ml-2 font-semibold text-gray-400">
-                            {connection.age}
-                          </span>
-                        )}
-                      </h2>
-                      <p className="mt-1 truncate text-sm font-medium text-[#FD267A]">
-                        {connection.emailId || "Developer on devTinder"}
-                      </p>
+                  </div>
+                  <div className="relative z-10 -mt-10 px-6">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#FD267A] bg-white text-lg font-extrabold text-[#FD267A]">
+                      {connection.profilePicture &&
+                      !failedImages[`${imageKey}:profile`] ? (
+                        <img
+                          src={connection.profilePicture}
+                          alt={`${fullName}'s profile`}
+                          onError={() =>
+                            setFailedImages((previous) => ({
+                              ...previous,
+                              [`${imageKey}:profile`]: true,
+                            }))
+                          }
+                          className="block h-full w-full object-cover object-center"
+                        />
+                      ) : (
+                        initials
+                      )}
                     </div>
                   </div>
 
-                  <p className="mt-5 min-h-12 text-sm leading-6 text-gray-500">
-                    {connection.about || "Ready to build something great together."}
-                  </p>
+                  <div className="px-6 pb-6">
+                    <div className="mt-3 min-w-0">
+                        <h2 className="truncate text-lg font-bold text-gray-900">
+                          {fullName}
+                          {connection.age != null && (
+                            <span className="ml-2 font-semibold text-gray-400">
+                              {connection.age}
+                            </span>
+                          )}
+                        </h2>
+                        <p className="mt-1 truncate text-sm font-medium text-[#FD267A]">
+                          {connection.emailId || "Developer on devTinder"}
+                        </p>
+                    </div>
 
-                  {Array.isArray(connection.skills) &&
-                    connection.skills.length > 0 && (
-                      <ul className="mt-4 flex flex-wrap gap-2">
-                        {connection.skills.slice(0, 4).map((skill) => (
-                          <li
-                            key={skill}
-                            className="rounded-full border border-pink-100 bg-pink-50/70 px-3 py-1 text-xs font-semibold capitalize text-[#b83265]"
-                          >
-                            {skill}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <p className="mt-5 min-h-12 text-sm leading-6 text-gray-500">
+                      {connection.about || "Ready to build something great together."}
+                    </p>
+
+                    {Array.isArray(connection.skills) &&
+                      connection.skills.length > 0 && (
+                        <ul className="mt-4 flex flex-wrap gap-2">
+                          {connection.skills.slice(0, 4).map((skill) => (
+                            <li
+                              key={skill}
+                              className="rounded-full border border-pink-100 bg-pink-50/70 px-3 py-1 text-xs font-semibold capitalize text-[#b83265]"
+                            >
+                              {skill}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                  </div>
                 </li>
               );
             })}
