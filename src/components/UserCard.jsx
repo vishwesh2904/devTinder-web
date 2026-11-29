@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const SWIPE_THRESHOLD = 110; // px the card must travel to count as a swipe
+const SWIPE_THRESHOLD = 110;
 const EXIT_MS = 250;
 
-const UserCard = ({
-  profile,
-  remainingCount,
-  onIgnore,
-  onInterested,
-  disabled = false,
-}) => {
+const SectionLabel = ({ children, aside }) => (
+  <div className="mb-2 flex items-center justify-between">
+    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">{children}</h3>
+    {aside && <span className="text-xs font-medium text-gray-400">{aside}</span>}
+  </div>
+);
+
+const UserCard = ({ profile, onIgnore, onInterested, disabled = false }) => {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [exitDir, setExitDir] = useState(null); // "left" | "right" | null
@@ -18,21 +19,32 @@ const UserCard = ({
   const startX = useRef(0);
   const timer = useRef(null);
 
+  const fullName =
+    `${profile.firstName || ""} ${profile.lastName || ""}`.trim() || "Developer";
   const initials =
     `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`.toUpperCase() || "?";
+  const skills = profile.skills || [];
+  const photos = profile.photos || [];
 
-  // Fly the card off-screen, then report the decision
   const swipe = useCallback(
     (dir) => {
       if (exitDir || disabled) return;
       setExitDir(dir);
       setDragging(false);
       setDx(dir === "right" ? window.innerWidth : -window.innerWidth);
-      timer.current = setTimeout(() => {
-        if (dir === "right") onInterested?.();
-        else onIgnore?.();
-        setExitDir(null);
-        setDx(0);
+
+      timer.current = setTimeout(async () => {
+        let ok = true;
+        try {
+          const result = dir === "right" ? await onInterested?.() : await onIgnore?.();
+          ok = result !== false;
+        } catch {
+          ok = false;
+        }
+        if (!ok) {
+          setExitDir(null);
+          setDx(0);
+        }
       }, EXIT_MS);
     },
     [disabled, exitDir, onIgnore, onInterested]
@@ -40,7 +52,6 @@ const UserCard = ({
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Keyboard: ← ignore, → interested
   useEffect(() => {
     const onKey = (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -51,9 +62,8 @@ const UserCard = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [swipe]);
 
-  // Pointer (mouse + touch) handlers
   const handlePointerDown = (e) => {
-    if (exitDir || disabled || e.target.closest("button")) return;
+    if (exitDir || disabled || e.button > 0 || e.target.closest("button, [data-no-swipe]")) return;
     startX.current = e.clientX;
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -69,127 +79,154 @@ const UserCard = ({
     setDragging(false);
     if (dx > SWIPE_THRESHOLD) swipe("right");
     else if (dx < -SWIPE_THRESHOLD) swipe("left");
-    else setDx(0); // not far enough, snap back
+    else setDx(0);
   };
 
   const stampOpacity = Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1);
 
   return (
     <section
-      aria-label="Developer profile"
+      aria-label={`${fullName}'s profile`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
       style={{
-        transform: `translateX(${dx}px) rotate(${dx / 20}deg)`,
+        transform: `translateX(${dx}px) rotate(${dx / 25}deg)`,
         transition: dragging
           ? "none"
           : `transform ${EXIT_MS}ms ease-out, opacity ${EXIT_MS}ms ease-out`,
         opacity: exitDir ? 0 : 1,
-        touchAction: "pan-y", // vertical scroll still works, horizontal drag is ours
+        touchAction: "pan-y",
       }}
-      className={`relative mx-auto w-full max-w-md select-none overflow-hidden rounded-[2rem] border border-gray-100 bg-white shadow-2xl shadow-pink-900/10 ${
-        disabled
-          ? "cursor-not-allowed"
-          : dragging
-            ? "cursor-grabbing"
-            : "cursor-grab"
+      className={`relative mx-auto flex h-[min(76dvh,46rem)] min-h-[28rem] w-full max-w-md select-none flex-col overflow-hidden rounded-[2rem] border border-gray-100 bg-white shadow-2xl shadow-pink-900/10 ${
+        disabled ? "cursor-not-allowed" : dragging ? "cursor-grabbing" : "cursor-grab"
       }`}
     >
       {/* Swipe stamps */}
       <span
         style={{ opacity: dx > 0 ? stampOpacity : 0 }}
-        className="pointer-events-none absolute left-6 top-20 z-10 -rotate-12 rounded-lg border-4 border-emerald-400 bg-white/70 px-3 py-1 text-2xl font-extrabold tracking-widest text-emerald-500"
+        className="pointer-events-none absolute left-5 top-5 z-30 -rotate-12 rounded-lg border-[3px] border-emerald-400 bg-white/85 px-3 py-1 text-base font-extrabold uppercase tracking-wider text-emerald-500"
       >
         Interested
       </span>
       <span
         style={{ opacity: dx < 0 ? stampOpacity : 0 }}
-        className="pointer-events-none absolute right-6 top-20 z-10 rotate-12 rounded-lg border-4 border-gray-400 bg-white/70 px-3 py-1 text-2xl font-extrabold tracking-widest text-gray-500"
+        className="pointer-events-none absolute right-5 top-5 z-30 rotate-12 rounded-lg border-[3px] border-gray-400 bg-white/85 px-3 py-1 text-base font-extrabold uppercase tracking-wider text-gray-500"
       >
         Ignore
       </span>
 
-      <div className="relative flex h-56 items-center justify-center overflow-hidden bg-gradient-to-br from-[#FD267A] via-[#f65d89] to-[#FF8A56]">
-        {profile.bannerImage && !bannerImageFailed && (
-          <img
-            src={profile.bannerImage}
-            alt=""
-            onError={() => setBannerImageFailed(true)}
-            className="absolute inset-0 h-full w-full object-cover object-center"
-          />
-        )}
-        <div className="absolute inset-0 bg-black/10" />
-        <div className="absolute -left-12 -top-20 h-56 w-56 rounded-full border border-white/20" />
-        <div className="absolute -bottom-28 -right-10 h-64 w-64 rounded-full border border-white/20" />
-        <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-4 border-white/80 bg-white/20 text-5xl font-extrabold text-white shadow-xl backdrop-blur-sm">
-          {profile.profilePicture && !profileImageFailed ? (
-            <img
-              src={profile.profilePicture}
-              alt={`${profile.firstName || "Developer"}'s profile`}
-              onError={() => setProfileImageFailed(true)}
-              className="block h-full w-full object-cover object-center"
-            />
-          ) : (
-            initials
+      {/* The WHOLE card content scrolls together */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {/* Banner + avatar */}
+        <div className="relative h-36 shrink-0 sm:h-40">
+          <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#FD267A] via-[#f65d89] to-[#FF8A56]">
+            {profile.bannerImage && !bannerImageFailed && (
+              <img
+                src={profile.bannerImage}
+                alt=""
+                draggable={false}
+                onError={() => setBannerImageFailed(true)}
+                className="absolute inset-0 h-full w-full object-cover object-center"
+              />
+            )}
+            <div className="absolute -left-12 -top-20 h-56 w-56 rounded-full border border-white/20" />
+            <div className="absolute -bottom-28 -right-10 h-64 w-64 rounded-full border border-white/20" />
+          </div>
+
+          <div className="absolute bottom-0 left-6 z-10 translate-y-1/2 rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] p-1 shadow-xl shadow-pink-500/20 sm:left-8">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-white text-3xl font-extrabold text-[#FD267A] sm:h-28 sm:w-28">
+              {profile.profilePicture && !profileImageFailed ? (
+                <img
+                  src={profile.profilePicture}
+                  alt=""
+                  draggable={false}
+                  onError={() => setProfileImageFailed(true)}
+                  className="h-full w-full object-cover object-center"
+                />
+              ) : (
+                initials
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Identity */}
+        <div className="px-6 pb-5 pt-16 sm:px-8 sm:pt-[4.5rem]">
+          <h2 className="break-words text-2xl font-extrabold tracking-tight text-gray-900">
+            {fullName}
+            {profile.age != null && (
+              <span className="ml-2 font-semibold text-gray-400">{profile.age}</span>
+            )}
+          </h2>
+          <p className="mt-1 text-sm font-medium text-[#FD267A]">
+            Developer on devTinder
+            {profile.gender && (
+              <span className="font-normal capitalize text-gray-400"> · {profile.gender}</span>
+            )}
+          </p>
+        </div>
+
+        {/* Details */}
+        <div className="border-t border-gray-100 px-6 py-5 sm:px-8">
+          <SectionLabel>About</SectionLabel>
+          <p className="whitespace-pre-line break-words text-sm leading-6 text-gray-600">
+            {profile.about || "Ready to connect and build something great."}
+          </p>
+
+          {skills.length > 0 && (
+            <div className="mt-6">
+              <SectionLabel aside={`${skills.length}`}>Skills</SectionLabel>
+              <ul className="flex flex-wrap gap-2">
+                {skills.map((skill, i) => (
+                  <li
+                    key={`${skill}-${i}`}
+                    className="rounded-full border border-pink-100 bg-pink-50/70 px-3 py-1.5 text-xs font-semibold capitalize text-[#b83265]"
+                  >
+                    {skill}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {photos.length > 0 && (
+            <div className="mt-6">
+              <SectionLabel aside={`${photos.length} ${photos.length === 1 ? "photo" : "photos"}`}>
+                Gallery
+              </SectionLabel>
+              <div
+                data-no-swipe
+                className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2"
+              >
+                {photos.map((photo, index) => (
+                  <img
+                    key={photo.publicId || photo.url || index}
+                    src={photo.url || photo}
+                    alt={`${fullName}'s photo ${index + 1}`}
+                    loading="lazy"
+                    draggable={false}
+                    className="aspect-[4/3] w-[80%] shrink-0 snap-center rounded-2xl bg-gray-100 object-cover"
+                  />
+                ))}
+              </div>
+            </div>
           )}
         </div>
-        <span className="absolute bottom-5 left-6 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide text-white backdrop-blur">
-          DEVELOPER
-        </span>
-        <span className="absolute right-6 top-5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
-          {remainingCount} {remainingCount === 1 ? "profile" : "profiles"} left
-        </span>
       </div>
 
-      <div className="p-6 sm:p-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-gray-900">
-              {profile.firstName} {profile.lastName}
-              {profile.age != null && (
-                <span className="ml-2 font-semibold text-gray-500">{profile.age}</span>
-              )}
-            </h2>
-            <p className="mt-1 text-sm font-medium text-[#FD267A]">Developer on devTinder</p>
-          </div>
-          <span className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink-50 text-[#FD267A]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
-              <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
-            </svg>
-          </span>
-        </div>
-
-        <p className="mt-5 min-h-12 text-sm leading-6 text-gray-600">
-          {profile.about || "Ready to connect and build something great."}
-        </p>
-
-        {profile.skills?.length > 0 && (
-          <div className="mt-5">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-400">Skills</p>
-            <ul className="flex flex-wrap gap-2">
-              {profile.skills.map((skill, i) => (
-                <li
-                  key={`${skill}-${i}`}
-                  className="rounded-full border border-pink-100 bg-pink-50/70 px-3 py-1.5 text-xs font-semibold capitalize text-[#b83265]"
-                >
-                  {skill}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="mt-8 flex items-center justify-center gap-5">
+      {/* Pinned actions */}
+      <footer className="shrink-0 border-t border-gray-100 bg-white px-6 py-4 sm:px-8">
+        <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => swipe("left")}
             disabled={disabled}
-            aria-label="Ignore profile"
-            className="flex h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-5 text-sm font-bold text-gray-600 shadow-md transition hover:-translate-y-0.5 hover:border-gray-300 hover:text-gray-700 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label={`Ignore ${profile.firstName || "this developer"}`}
+            className="flex h-12 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white text-sm font-bold text-gray-600 transition hover:-translate-y-0.5 hover:border-gray-300 hover:bg-gray-50 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-gray-100 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-6 w-6" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
               <path d="m18 6-12 12M6 6l12 12" />
             </svg>
             Ignore
@@ -198,20 +235,19 @@ const UserCard = ({
             type="button"
             onClick={() => swipe("right")}
             disabled={disabled}
-            aria-label="Interested in profile"
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-br from-[#FD267A] to-[#FF6036] px-5 text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-4 focus:ring-pink-200 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label={`Show interest in ${profile.firstName || "this developer"}`}
+            className="flex h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FD267A] to-[#FF6036] text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-4 focus:ring-pink-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" className="h-7 w-7" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden="true">
               <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.51L12 21.35Z" />
             </svg>
             Interested
           </button>
         </div>
-
-        <p className="mt-4 text-center text-xs text-gray-400">
-          Swipe right or press → for interested; swipe left or press ← to ignore
+        <p className="mt-3 hidden text-center text-xs text-gray-400 sm:block">
+          Drag the card or use ← → keys
         </p>
-      </div>
+      </footer>
     </section>
   );
 };

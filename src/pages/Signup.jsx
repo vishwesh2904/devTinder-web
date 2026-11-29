@@ -9,6 +9,7 @@ const Signup = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [formData, setFormData] = useState({
     firstName: "",
@@ -130,15 +131,26 @@ const Signup = () => {
               required
             />
 
-            <input
-              name="password"
-              type="password"
-              placeholder="Create Password"
-              className={inputStyle}
-              value={formData.password}
-              onChange={handleChange}
-              required
-            />
+            <div className="relative">
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Create Password"
+                autoComplete="new-password"
+                className={`${inputStyle} pr-16`}
+                value={formData.password}
+                onChange={handleChange}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-3 px-2 text-sm font-semibold text-gray-500 hover:text-primary"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
 
             <button type="submit" disabled={loading} className="btn btn-primary w-full">
               {loading ? "Creating account..." : "Create Account"}

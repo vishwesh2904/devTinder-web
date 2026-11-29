@@ -1,6 +1,16 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
 import { API_BASE_URL } from "../../config/api";
+import { addUser, removeUser } from "../users/userSlice";
+
+const initialState = {
+  profiles: [],
+  totalProfiles: 0,
+  status: "idle",
+  error: null,
+  requestStatus: "idle",
+  requestError: null,
+};
 
 export const fetchFeed = createAsyncThunk(
   "feed/fetchFeed",
@@ -59,17 +69,12 @@ export const sendConnectionRequest = createAsyncThunk(
 
 const feedSlice = createSlice({
   name: "feed",
-  initialState: {
-    profiles: [],
-    totalProfiles: 0,
-    status: "idle",
-    error: null,
-    requestStatus: "idle",
-    requestError: null,
-  },
+  initialState,
   reducers: {},
   extraReducers: (builder) => {
     builder
+      .addCase(addUser, () => initialState)
+      .addCase(removeUser, () => initialState)
       .addCase(fetchFeed.pending, (state) => {
         state.status = "loading";
         state.error = null;

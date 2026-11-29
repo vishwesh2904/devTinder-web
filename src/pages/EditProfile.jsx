@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import axios from "axios";
@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { API_BASE_URL } from "../config/api";
 const MAX_SKILLS = 10;
 const MAX_ABOUT = 300;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const GENDERS = ["male", "female", "other"];
 
 const inputClass =
@@ -51,6 +52,18 @@ const EditProfile = () => {
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [imageUploading, setImageUploading] = useState(null);
+  const [galleryFiles, setGalleryFiles] = useState([]);
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [photos, setPhotos] = useState(user?.photos || []);
+  const [galleryPreviews, setGalleryPreviews] = useState([]);
+  const galleryInputRef = useRef(null);
+
+  useEffect(() => {
+    const previews = galleryFiles.map((file) => URL.createObjectURL(file));
+    setGalleryPreviews(previews);
+    return () => previews.forEach((preview) => URL.revokeObjectURL(preview));
+  }, [galleryFiles]);
 
   if (!user) return <Navigate to="/login" replace />;
 
@@ -65,6 +78,85 @@ const EditProfile = () => {
     if (name === "bannerImage") setBannerImgFailed(false);
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (error) setError(null);
+  };
+
+  const handleImageUpload = async (event, imageType) => {
+    const image = event.target.files?.[0];
+    event.target.value = "";
+    if (!image) return;
+    if (image.size > MAX_IMAGE_SIZE) {
+      setError(`${image.name} is larger than 5 MB. Choose a smaller image.`);
+      return;
+    }
+    const body = new FormData();
+    body.append("image", image);
+    body.append("imageType", imageType);
+    setImageUploading(imageType);
+    setError(null);
+    try {
+      const response = await axios.post(`${API_BASE_URL}/profile/upload-image`, body, {
+        withCredentials: true,
+      });
+      const updatedImages =
+        response.data?.data ?? response.data?.user ?? response.data ?? {};
+      const imageUrl = updatedImages[imageType];
+      if (!imageUrl) throw new Error("Upload response did not include the image URL");
+      setFormData((prev) => ({ ...prev, [imageType]: imageUrl }));
+      setImgFailed(false);
+      setBannerImgFailed(false);
+      dispatch(addUser({ ...user, ...updatedImages }));
+      toast.success(imageType === "profilePicture" ? "Profile picture uploaded" : "Banner uploaded");
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || "Image upload failed. Please try again.");
+    } finally {
+      setImageUploading(null);
+    }
+  };
+
+  const handleGalleryUpload = async () => {
+    const currentPhotos = photos.length;
+    if (!galleryFiles.length) return;
+    if (currentPhotos + galleryFiles.length > 5) {
+      setError(`You can add ${Math.max(0, 5 - currentPhotos)} more photo(s). The gallery limit is 5.`);
+      return;
+    }
+    const body = new FormData();
+    galleryFiles.forEach((file) => body.append("images", file));
+    setGalleryUploading(true);
+    setError(null);
+    try {
+      const response = await axios.post(`${API_BASE_URL}/profile/photos`, body, {
+        withCredentials: true,
+      });
+      const uploadedPhotos =
+        response.data?.data?.photos ?? response.data?.photos ?? [];
+      setPhotos(uploadedPhotos);
+      dispatch(addUser({ ...user, photos: uploadedPhotos }));
+      setGalleryFiles([]);
+      toast.success("Gallery photos uploaded");
+    } catch (err) {
+      setError(err.response?.data?.message || "Gallery upload failed. Please try again.");
+    } finally {
+      setGalleryUploading(false);
+    }
+  };
+
+  const handleGallerySelection = (event) => {
+    const selectedFiles = Array.from(event.target.files || []);
+    event.target.value = "";
+    const validFiles = selectedFiles.filter((file) => file.size <= MAX_IMAGE_SIZE);
+    const oversizedCount = selectedFiles.length - validFiles.length;
+    const slotsLeft = Math.max(0, 5 - photos.length - galleryFiles.length);
+    if (oversizedCount > 0) {
+      setError(
+        `${oversizedCount} image${oversizedCount === 1 ? " is" : "s are"} larger than 5 MB and ${oversizedCount === 1 ? "was" : "were"} skipped.`
+      );
+    } else if (validFiles.length > slotsLeft) {
+      setError(`You can add up to ${slotsLeft} more photo(s). The gallery limit is 5.`);
+    } else {
+      setError(null);
+    }
+    setGalleryFiles((previous) => [...previous, ...validFiles.slice(0, slotsLeft)]);
   };
 
   const addSkill = () => {
@@ -99,8 +191,6 @@ const EditProfile = () => {
       gender: formData.gender,
       about: formData.about.trim(),
       skills: formData.skills,
-      profilePicture: formData.profilePicture.trim(),
-      bannerImage: formData.bannerImage.trim(),
     };
     if (formData.age !== "") payload.age = Number(formData.age);
 
@@ -181,51 +271,50 @@ const EditProfile = () => {
               </div>
 
               <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                <Field
-                  id="profilePicture"
-                  label="Profile picture URL"
-                  hint={
-                    imgFailed && (
-                      <p className="mt-1.5 text-xs text-red-600">
-                        We couldn't load that image. Use a direct image link.
-                      </p>
-                    )
-                  }
-                >
-                  <input
-                    id="profilePicture"
-                    type="url"
-                    name="profilePicture"
-                    value={formData.profilePicture}
-                    onChange={handleChange}
-                    placeholder="https://example.com/photo.jpg"
-                    className={inputClass}
-                  />
+                <Field id="profilePicture" label="Profile picture" hint={<p className="mt-1.5 text-xs text-gray-500">{imgFailed ? "Current image could not be loaded. Choose another image." : "Choose an image file to update your profile picture."}</p>}>
+                  <input id="profilePicture" type="file" accept="image/*" onChange={(event) => handleImageUpload(event, "profilePicture")} disabled={Boolean(imageUploading)} className="sr-only" />
+                  <label htmlFor="profilePicture" className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-pink-200 bg-pink-50/60 px-4 py-3 text-sm font-bold text-[#c43669] transition hover:border-[#FD267A] hover:bg-pink-50 focus-within:ring-4 focus-within:ring-[#FD267A]/15 ${imageUploading ? "pointer-events-none opacity-60" : ""}`}>
+                    <span aria-hidden="true">↑</span>{imageUploading === "profilePicture" ? "Uploading…" : "Choose profile picture"}
+                  </label>
+                  {imageUploading === "profilePicture" && <p className="mt-1 text-xs text-[#FD267A]">Uploading profile picture…</p>}
                 </Field>
-                <Field
-                  id="bannerImage"
-                  label="Banner image URL"
-                  hint={
-                    bannerImgFailed && (
-                      <p className="mt-1.5 text-xs text-red-600">
-                        We couldn't load that banner. Use a direct image link.
-                      </p>
-                    )
-                  }
-                >
-                  <input
-                    id="bannerImage"
-                    type="url"
-                    name="bannerImage"
-                    value={formData.bannerImage}
-                    onChange={handleChange}
-                    placeholder="https://example.com/banner.jpg"
-                    className={inputClass}
-                  />
+                <Field id="bannerImage" label="Banner image" hint={<p className="mt-1.5 text-xs text-gray-500">{bannerImgFailed ? "Current banner could not be loaded. Choose another image." : "Choose an image file to update your banner."}</p>}>
+                  <input id="bannerImage" type="file" accept="image/*" onChange={(event) => handleImageUpload(event, "bannerImage")} disabled={Boolean(imageUploading)} className="sr-only" />
+                  <label htmlFor="bannerImage" className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-pink-200 bg-pink-50/60 px-4 py-3 text-sm font-bold text-[#c43669] transition hover:border-[#FD267A] hover:bg-pink-50 focus-within:ring-4 focus-within:ring-[#FD267A]/15 ${imageUploading ? "pointer-events-none opacity-60" : ""}`}>
+                    <span aria-hidden="true">↑</span>{imageUploading === "bannerImage" ? "Uploading…" : "Choose banner image"}
+                  </label>
+                  {imageUploading === "bannerImage" && <p className="mt-1 text-xs text-[#FD267A]">Uploading banner…</p>}
                 </Field>
               </div>
             </div>
           </section>
+
+          <Card title="Photo gallery" description={`Add up to 5 photos for other developers to see. ${photos.length}/5 uploaded.`}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {Array.from({ length: 5 }, (_, index) => {
+                const photo = photos[index];
+                const pendingIndex = index - photos.length;
+                const preview = !photo && pendingIndex >= 0 ? galleryPreviews[pendingIndex] : null;
+                return (
+                  <div key={`gallery-slot-${index}`} className="group relative aspect-[4/5] overflow-hidden rounded-2xl">
+                    {photo || preview ? (
+                      <>
+                        <img src={photo ? (photo.url || photo) : preview} alt={`Gallery photo ${index + 1}`} className="h-full w-full object-cover" />
+                        {!photo && <span className="absolute inset-x-0 bottom-0 bg-black/55 px-2 py-1.5 text-center text-xs font-semibold text-white">Ready to upload</span>}
+                        {!photo && <button type="button" onClick={() => setGalleryFiles((previous) => previous.filter((_, fileIndex) => fileIndex !== pendingIndex))} aria-label={`Remove selected photo ${index + 1}`} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-lg text-white hover:bg-black/80">×</button>}
+                      </>
+                    ) : (
+                      <button type="button" onClick={() => galleryInputRef.current?.click()} disabled={photos.length + galleryFiles.length >= 5 || galleryUploading} className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400 transition hover:border-[#FD267A] hover:bg-pink-50 hover:text-[#FD267A] disabled:cursor-not-allowed disabled:opacity-50">
+                        <span className="text-3xl leading-none">+</span><span className="text-xs font-semibold">Add photo</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <input ref={galleryInputRef} type="file" accept="image/*" multiple disabled={photos.length + galleryFiles.length >= 5 || galleryUploading} onChange={handleGallerySelection} className="sr-only" />
+            {galleryFiles.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-sm text-gray-600">{galleryFiles.length} photo(s) ready</span><button type="button" onClick={handleGalleryUpload} disabled={galleryUploading} className="rounded-full bg-gradient-to-r from-[#FD267A] to-[#FF6036] px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-pink-500/20 disabled:opacity-60">{galleryUploading ? "Uploading…" : "Upload photos"}</button></div>}
+          </Card>
 
           {/* Error */}
           {error && (
@@ -354,14 +443,14 @@ const EditProfile = () => {
             <button
               type="button"
               onClick={() => navigate("/profile")}
-              disabled={saving}
+              disabled={saving || Boolean(imageUploading)}
               className="rounded-full border border-gray-200 px-7 py-3 text-sm font-bold text-gray-600 transition hover:bg-gray-50 focus:outline-none focus:ring-4 focus:ring-gray-100 disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || Boolean(imageUploading)}
               className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FD267A] to-[#FF6036] px-8 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/30 transition-all hover:-translate-y-0.5 hover:brightness-105 hover:shadow-xl hover:shadow-pink-500/40 focus:outline-none focus:ring-4 focus:ring-pink-200 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? (

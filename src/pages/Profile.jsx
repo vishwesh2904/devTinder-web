@@ -160,6 +160,17 @@ const Profile = () => {
                 </p>
               )}
             </div>
+
+            {user.photos?.length > 0 && (
+              <div className="mt-8">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400">Photo gallery</h2>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {user.photos.map((photo, index) => (
+                    <img key={photo.publicId || photo.url || index} src={photo.url || photo} alt={`${fullName}'s gallery photo ${index + 1}`} className="aspect-square w-full rounded-2xl object-cover" />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </div>
