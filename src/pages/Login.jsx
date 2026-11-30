@@ -16,8 +16,8 @@ const inputClass =
   "focus:border-[#FD267A] focus:outline-none focus:ring-4 focus:ring-[#FD267A]/15 transition-all";
 
 const Login = () => {
-  const [email, setEmail] = useState("virat@eg.com");
-  const [password, setPassword] = useState("Virat@1234");
+  const [email, setEmail] = useState();
+  const [password, setPassword] = useState();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
  
