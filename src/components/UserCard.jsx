@@ -10,7 +10,7 @@ const SectionLabel = ({ children, aside }) => (
   </div>
 );
 
-const UserCard = ({ profile, onIgnore, onInterested, disabled = false }) => {
+const UserCard = ({ profile, onIgnore, onInterested, remainingCount, disabled = false }) => {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [exitDir, setExitDir] = useState(null); // "left" | "right" | null
@@ -116,6 +116,11 @@ const UserCard = ({ profile, onIgnore, onInterested, disabled = false }) => {
       >
         Ignore
       </span>
+      {remainingCount != null && (
+        <span className="pointer-events-none absolute right-5 top-16 z-20 rounded-full border border-white/70 bg-white/90 px-3 py-1.5 text-xs font-bold text-gray-700 shadow-sm backdrop-blur-sm">
+          {remainingCount} {remainingCount === 1 ? "card" : "cards"} left
+        </span>
+      )}
 
       {/* The WHOLE card content scrolls together */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
